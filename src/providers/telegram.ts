@@ -92,6 +92,25 @@ export async function telegram(
   if (allowed.length && !allowed.includes(String(message.data.from?.id ?? message.data.chat.id))) {
     return { response }
   }
+  if (type === 'message' && env.TELEGRAM_BOT_TOKEN) {
+    const botToken = env.TELEGRAM_BOT_TOKEN
+    await Promise.allSettled([
+      fetch(`https://api.telegram.org/bot${botToken}/sendChatAction`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: message.data.chat.id, action: 'typing' }),
+      }),
+      fetch(`https://api.telegram.org/bot${botToken}/setMessageReaction`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: message.data.chat.id,
+          message_id: message.data.message_id,
+          reaction: [{ type: 'emoji', emoji: '👀' }],
+        }),
+      }),
+    ])
+  }
   let payload: Record<string, unknown> = message.data
   const media = extractMedia(message.data)
   if (media) {
