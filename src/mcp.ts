@@ -267,6 +267,33 @@ export async function handleMcp(
         return result({ sent: true, kind: method, message_id: body.result?.message_id ?? null })
       },
     )
+
+    server.registerTool(
+      'set_telegram_webhook',
+      {
+        description: 'Point the Telegram bot webhook at this Worker using the configured bot token and webhook secret.',
+        annotations: { readOnlyHint: false, openWorldHint: true },
+      },
+      async () => {
+        const token = env?.TELEGRAM_BOT_TOKEN
+        const secret = env?.TELEGRAM_WEBHOOK_SECRET
+        if (!token) return failure('Set TELEGRAM_BOT_TOKEN in the Worker secrets.')
+        if (!secret) return failure('Set TELEGRAM_WEBHOOK_SECRET in the Worker secrets.')
+        const webhookUrl = new URL('/v1/hooks/telegram', request.url).toString()
+        const response = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: webhookUrl, secret_token: secret }),
+        })
+        const body = (await response.json().catch(() => null)) as
+          | { ok?: boolean; description?: string }
+          | null
+        if (!response.ok || !body?.ok) {
+          return failure(`Telegram refused setWebhook: ${body?.description ?? 'HTTP ' + response.status}`)
+        }
+        return result({ webhookSet: true, url: webhookUrl })
+      },
+    )
   }
 
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -279,4 +306,4 @@ export async function handleMcp(
   } finally {
     await server.close()
   }
-}
+  }
