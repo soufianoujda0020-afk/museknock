@@ -195,12 +195,12 @@ export async function beginWebLogin(session: BrowserSetupSession, contact: strin
   const fields: Json = { contact_point: contact }
   if (region) fields.region = region.toUpperCase()
   const sent = await postWeb(session, '/api/auth/native/send-otp', fields, request)
-  if (sent.registration_state === 'password_required' ||
-      (sent.registration_state === 'otp_sent' && sent.password_login_available !== false)) {
+  if (sent.registration_state === 'otp_sent') {
+    session.passwordAvailable = sent.password_login_available !== false
+    session.stage = 'otp'
+  } else if (sent.registration_state === 'password_required') {
     session.passwordAvailable = true
     session.stage = 'password'
-  } else if (sent.registration_state === 'otp_sent') {
-    session.stage = 'otp'
   } else {
     throw new Error('Unsupported Muse login state')
   }
